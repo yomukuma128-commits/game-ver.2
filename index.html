@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>チェッカー 完全版（キング対応）</title>
+<style>
+body{font-family:sans-serif;text-align:center}
+#board{
+ display:grid;
+ grid-template-columns:repeat(8,60px);
+ width:480px;margin:auto
+}
+.square{
+ width:60px;height:60px;
+ display:flex;align-items:center;justify-content:center
+}
+.black{background:#444}
+.red{background:#eee}
+
+.piece{
+ width:45px;height:45px;border-radius:50%;
+ cursor:pointer;position:relative
+}
+.white{background:white}
+.blackp{background:black}
+
+.king::after{
+ content:"";
+ position:absolute;
+ width:25px;height:25px;
+ border:3px solid gold;
+ border-radius:50%;
+ top:7px;left:7px;
+}
+
+.selected{outline:3px solid yellow}
+</style>
+</head>
+<body>
+
+<h1>チェッカー（キング対応）</h1>
+
+<select id="mode">
+ <option value="pvp">対人戦</option>
+ <option value="cpu">コンピュータ戦</option>
+</select>
+
+<select id="level">
+ <option value="1">AI Lv1</option>
+ <option value="2">AI Lv2</option>
+ <option value="3">AI Lv3</option>
+</select>
+
+<button onclick="resetGame()">リセット</button>
+<p id="status"></p>
+
+<div id="board"></div>
+
+<script>
+const board=document.getElementById("board");
+const status=document.getElementById("status");
+
+let state,current,selected;
+
+function resetGame(){
+ current="white";selected=null;
+ state=Array(8).fill().map(()=>Array(8).fill(null));
+ for(let y=0;y<3;y++)for(let x=0;x<8;x++)if((x+y)%2)
+  state[y][x]={c:"black",k:false};
+ for(let y=5;y<8;y++)for(let x=0;x<8;x++)if((x+y)%2)
+  state[y][x]={c:"white",k:false};
+ draw();
+}
+
+function draw(){
+ board.innerHTML="";
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+  const sq=document.createElement("div");
+  sq.className="square "+((x+y)%2?"black":"red");
+  sq.onclick=()=>click(x,y);
+  const p=state[y][x];
+  if(p){
+   const d=document.createElement("div");
+   d.className="piece "+(p.c==="white"?"white":"blackp");
+   if(p.k)d.classList.add("king");
+   if(selected && selected.x===x && selected.y===y)d.classList.add("selected");
+   sq.appendChild(d);
+  }
+  board.appendChild(sq);
+ }
+ status.textContent=current+" の番";
+}
+
+function click(x,y){
+ if(document.getElementById("mode").value==="cpu" && current==="black")return;
+ if(selected){
+  if(move(state,selected.x,selected.y,x,y)){
+   selected=null;turn();
+  }else selected=null;
+ }else if(state[y][x]?.c===current)selected={x,y};
+ draw();
+}
+
+function move(b,sx,sy,tx,ty){
+ if(b[ty][tx])return false;
+ const p=b[sy][sx];
+ const dx=tx-sx,dy=ty-sy;
+ const dirs=p.k?[1,-1]:[p.c==="white"?-1:1];
+
+ for(const d of dirs){
+  if(Math.abs(dx)===1 && dy===d){
+   b[ty][tx]=p;b[sy][sx]=null;kingCheck(p,ty);return true;
+  }
+  if(Math.abs(dx)===2 && dy===d*2){
+   const mx=sx+dx/2,my=sy+dy/2;
+   if(b[my][mx] && b[my][mx].c!==p.c){
+    b[ty][tx]=p;b[sy][sx]=null;b[my][mx]=null;
+    kingCheck(p,ty);return true;
+   }
+  }
+ }
+ return false;
+}
+
+function kingCheck(p,y){
+ if((p.c==="white" && y===0)||(p.c==="black" && y===7))p.k=true;
+}
+
+function turn(){
+ current=current==="white"?"black":"white";
+ draw();
+ if(document.getElementById("mode").value==="cpu" && current==="black")
+  setTimeout(cpuMove,400);
+}
+
+function cpuMove(){
+ let lv=+level.value;
+ let moves=getMoves("black");
+ if(lv>=2){
+  const caps=moves.filter(m=>Math.abs(m.tx-m.sx)===2);
+  if(caps.length)moves=caps;
+ }
+ if(lv===3)moves.sort((a,b)=>evalBoard(b.b)-evalBoard(a.b));
+ const m=moves[Math.floor(Math.random()*moves.length)];
+ state=m.b;turn();
+}
+
+function getMoves(player){
+ let list=[];
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+  const p=state[y][x];
+  if(p?.c===player){
+   const dirs=p.k?[1,-1]:[1];
+   for(const d of dirs){
+    for(const dx of [1,-1,2,-2]){
+     const nx=x+dx,ny=y+d*(Math.abs(dx)===1?1:2);
+     if(nx>=0&&ny>=0&&nx<8&&ny<8){
+      const copy=JSON.parse(JSON.stringify(state));
+      if(move(copy,x,y,nx,ny))
+       list.push({sx:x,sy:y,tx:nx,ty:ny,b:copy});
+     }
+    }
+   }
+  }
+ }
+ return list;
+}
+
+function evalBoard(b){
+ let s=0;
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+  const p=b[y][x];
+  if(p){
+   s+=p.c==="black"?10:-10;
+   if(p.k)s+=p.c==="black"?5:-5;
+  }
+ }
+ return s;
+}
+
+resetGame();
+</script>
+</body>
+</html>
